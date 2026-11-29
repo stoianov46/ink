@@ -237,7 +237,7 @@ class InkApp(
             ch == 'i' || e.key == "Enter" -> { editing = true; field.clear() }
             // the status pane is a column; `{` makes it wider and switches it on, `}` narrower and at the smallest off; on the left the keys swap, as in Arcana
             ch == '{' || ch == '}' -> {
-                val left = settings.statusPaneDock == "left"
+                val left = settings.statusPaneDock.startsWith("left")
                 val step = paneStep("Status pane", settings.statusPane, settings.statusPanePercent, larger = (ch == '{') != left)
                 update(settings.copy(statusPane = step.on, statusPanePercent = step.percent))
                 if (step.message.isNotEmpty()) say(step.message)

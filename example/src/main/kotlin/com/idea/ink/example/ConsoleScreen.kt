@@ -1,13 +1,12 @@
 package com.idea.ink.example
 
 import androidx.compose.runtime.Composable
-import com.idea.ink.layout.Dock
-import com.idea.ink.layout.DockRequest
-import com.idea.ink.layout.PaneId
-import com.idea.ink.layout.planDocks
+import com.idea.ink.layout.DockPane
+import com.idea.ink.layout.Slot
+import com.idea.ink.layout.planPanes
 import com.idea.ink.layout.sliderCells
 import com.idea.ink.ui.ContextBar
-import com.idea.ink.ui.Docked
+import com.idea.ink.ui.DockedPanes
 import com.idea.ink.ui.Label
 import com.idea.ink.ui.LocalContentHeight
 import com.idea.ink.ui.LocalContentWidth
@@ -50,6 +49,10 @@ private fun sessionSegments(app: InkApp, view: SessionView): List<StatusSegment>
     if (!app.playing && !view.done) add(pillSegment("paused", Palette.Warn))
 }
 
+/** The ids of the demo's two panes. */
+const val STATUS = "status"
+const val THINKING = "thinking"
+
 @Composable
 fun ConsoleScreen(app: InkApp) {
     val s = app.settings
@@ -58,19 +61,19 @@ fun ConsoleScreen(app: InkApp) {
     val tiny = rememberDensity().tiny
     val headerRows = if (tiny) 1 else 3
     val bodyHeight = (LocalContentHeight.current - headerRows).coerceAtLeast(5)
-    val plan = planDocks(
+    val plan = planPanes(
         LocalContentWidth.current, bodyHeight,
         listOfNotNull(
-            if (s.statusPane) DockRequest(PaneId.Status, Dock.of(s.statusPaneDock, Dock.Right), s.statusPanePercent) else null,
-            if (s.thinkingPane) DockRequest(PaneId.Thinking, Dock.of(s.thinkingPaneDock, Dock.Bottom), s.thinkingPanePercent) else null,
+            if (s.statusPane) DockPane(STATUS, Slot.of(s.statusPaneDock, Slot.Right), s.statusPanePercent, strip = false) else null,
+            if (s.thinkingPane) DockPane(THINKING, Slot.of(s.thinkingPaneDock, Slot.Bottom), s.thinkingPanePercent) else null,
         ),
     )
     Stack {
         ScreenHeader("Console", "a scripted session with a model: it thinks, calls tools, asks approval, then answers")
         VGap()
-        Docked(
+        DockedPanes(
             plan, bodyHeight,
-            pane = { id, w, h -> if (id == PaneId.Status) StatusPane(view, app, w, h) else ThinkingPane(view, app, w, h) },
+            window = { id, w, h -> if (id == STATUS) StatusPane(view, app, w, h) else ThinkingPane(view, app, w, h) },
             main = { w, h ->
                 val segments = sessionSegments(app, view)
                 val statusRows = statusRowCount(segments, w)

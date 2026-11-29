@@ -14,7 +14,7 @@ make publish-local  # publish com.idea:ink to ~/.m2
 
 | Module | Artifact | Depends on | What it is |
 |---|---|---|---|
-| `:ink` | `com.idea:ink` | Mosaic 0.18 | **One artifact.** Plain Kotlin parts (packages `colors`, `theme`, `input`, `text`, `chart`, `layout`, `settings`, `terminal`, `scroll`): Colour maths, `ThemeSpec` and the built-in themes, `InkColors` (every role a theme gives the UI), terminal size probing, text sanitising, **text editing (`TextEdit`: caret, selection, word and line operations), the key model and `KeyDispatcher` (paste repair, Cyrillic shortcuts)**, chart maths, dock planning, persisted `InkSettings`. Plain Kotlin, `Int` colours. Mosaic parts (package `ui`): `Palette`, `Label`, `Panel`, `Card`, `Stack`, tabs, `StatusBar`, `ActionBar`, `InkShell` (sidebar left / top / right, footer), **`Bar` (6 styles), `HBar`, `Sparkline`, `HeatStrip`, `BarChart`, `Spinner`, `SliderRow`, `ContextBar`, `StatTile`, notices, `Table`, `Chips`, `Checkbox`, `ConfirmDialog`, `ListRow`**, **`TextFieldState`, `TextInput`, `TailText`, `WrappedText` (selection drawn in reverse video), `ScrollColumn`, `ScrollView` + `OutputState` (select mode, copy)**, `renderMarkdown`, `consoleLines`, `MessageField`, `Docked`. |
+| `:ink` | `com.idea:ink` | Mosaic 0.18 | **One artifact.** Plain Kotlin parts (packages `colors`, `theme`, `input`, `text`, `chart`, `layout`, `settings`, `terminal`, `scroll`): Colour maths, `ThemeSpec` and the built-in themes, `InkColors` (every role a theme gives the UI), terminal size probing, text sanitising, **text editing (`TextEdit`: caret, selection, word and line operations), the key model and `KeyDispatcher` (paste repair, Cyrillic shortcuts)**, chart maths, pane planning (`planPanes`: eight slots, tabs, split sides), persisted `InkSettings`. Plain Kotlin, `Int` colours. Mosaic parts (package `ui`): `Palette`, `Label`, `Panel`, `Card`, `Stack`, tabs, `StatusBar`, `ActionBar`, `InkShell` (sidebar left / top / right, footer), **`Bar` (6 styles), `HBar`, `Sparkline`, `HeatStrip`, `BarChart`, `Spinner`, `SliderRow`, `ContextBar`, `StatTile`, notices, `Table`, `Chips`, `Checkbox`, `ConfirmDialog`, `ListRow`**, **`TextFieldState`, `TextInput`, `TailText`, `WrappedText` (selection drawn in reverse video), `ScrollColumn`, `ScrollView` + `OutputState` (select mode, copy)**, `renderMarkdown`, `consoleLines`, `MessageField`, `DockedPanes` + `SlotFrame` + `TabStrip`. |
 | `:example` | – | `ink` | The demo window: Arcana's main window, a **Components catalog** (every piece, live, with its code; the behaviours are interactive), a **Console** that plays a scripted model session in split panes, and a **Settings** screen (navigation position, panes). |
 
 ```
@@ -37,7 +37,7 @@ example/src/main/kotlin/…/example/
 
 ```kotlin
 dependencies {
-    implementation("com.idea:ink:0.4.0")   // brings Mosaic along
+    implementation("com.idea:ink:0.5.0")   // brings Mosaic along
 }
 repositories { mavenLocal() }
 ```
@@ -100,17 +100,28 @@ And `ScrollState.version` / `OutputState.offset` are observable: read them in yo
 
 ### Split panes
 
-The conversation is the main part; panes dock around it like an IDE (as in Arcana's Chat). `planDocks` decides what fits: a **column** (left / right) takes a share of the
-width and the full height and needs a window of 80 columns; a **strip** (top / bottom) takes a share of the main part's height and needs 26 rows; the main part keeps at least
-40 columns / 5 rows; a side holds one panel. `Docked` draws the plan, giving every part an exact size (Mosaic cannot clip).
+The conversation is the main part; panes dock around it like an IDE's tool windows (as in Arcana's Chat). There are eight **slots** (`Slot`): each side and its
+second half, `left` / `left-bottom`, `right` / `right-bottom`, `bottom` / `bottom-right`, `top` / `top-right` (the IDE spellings `left-top`, `bottom-left`… are read too).
+`planPanes` decides what fits:
+
+- a **column** (left / right) takes a share of the width and the full height and needs a window of 80 columns; without it a pane that may be a strip moves to the bottom
+  (`moved`), one that may not (`DockPane(strip = false)`, a tall status list) is left out (`hidden`);
+- a **strip** (top / bottom) takes a share of the main part's height (at most `stripMax` rows) and needs 26 rows; the main part keeps at least 40 columns / 5 rows;
+- **panes in one slot are tabs** (`SlotBox.tabs`, the shown one is `active`, chosen per slot; `nextTab` for a "next tab" key); a side's size follows the pane it shows (an app that sizes by side passes the side's percent for every pane on it, as Arcana does), and a share below the narrowest usable column (`columnMin`) or strip (4 rows) is raised to it, so a percent never makes a side vanish;
+- **a side splits in two** when both its halves hold panes and each half gets 8 rows (a column) or 30 columns (a strip); otherwise the second half's panes join the
+  first half as tabs, and a side with only its second half used shows it whole.
+
+`DockedPanes` draws the plan, giving every part an exact size (Mosaic cannot clip) and setting `LocalContentWidth` to it (the height stays the window's, as the density describes the window; a pane uses the height it is given); a box with several panes
+draws a row of tabs first (`SlotFrame`, `TabStrip`). An app with its own layout around the main part can use `SlotFrame` for each box itself.
 
 ```kotlin
-val plan = planDocks(width, height, listOf(
-    DockRequest(PaneId.Status, Dock.Right, percent = 30),       // model, sampling, context
-    DockRequest(PaneId.Thinking, Dock.Bottom, percent = 30),    // the model's thoughts, live
-))
-Docked(plan, height,
-    pane = { id, w, h -> if (id == PaneId.Status) StatusPane(w, h) else ThinkingPane(w, h) },
+val plan = planPanes(width, height, listOf(
+    DockPane("status", Slot.Right, percent = 30, strip = false),  // model, sampling, context
+    DockPane("trace", Slot.RightBottom, percent = 30),            // the right side splits: trace below status
+    DockPane("thinking", Slot.Bottom, percent = 30),              // the model's thoughts, live
+), active = mapOf(Slot.Right to "status"))
+DockedPanes(plan, height,
+    window = { id, w, h -> when (id) { "status" -> StatusPane(w, h); "trace" -> TracePane(w, h); else -> ThinkingPane(w, h) } },
     main = { w, h -> Conversation(w, h) })
 ```
 

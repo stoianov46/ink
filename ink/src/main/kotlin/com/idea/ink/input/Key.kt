@@ -2,7 +2,7 @@ package com.idea.ink.input
 
 /**
  * Terminal-library-agnostic key model; `ink-mosaic` maps Mosaic key events onto it (`KeyEvent.toKey()`). The editing keys (Text, Backspace, Delete, the
- * caret moves, Select, SelectAll, DeleteWord, DeleteToLine…) are what [TextEdit] understands; Palette, Capture, Save, Effort, Sampling, Browse and Skip are
+ * caret moves, Select, SelectAll, DeleteWord, DeleteToLine…) are what [TextEdit] understands; Palette, Capture, Save, Effort, Sampling, NextTab, MovePane, Browse and Skip are
  * app commands Arcana binds to Ctrl chords and are here so every app reads the same chords the same way.
  */
 sealed interface Key {
@@ -38,6 +38,10 @@ sealed interface Key {
     data object Effort : Key
     /** Open the sampling dialog (Ctrl+R, the same as `/sampling`): temperature, top P, top K, min P and the penalties. */
     data object Sampling : Key
+    /** Show the next tab of a docked box that holds several panes (Ctrl+T; see `planPanes`). */
+    data object NextTab : Key
+    /** Move a docked pane to its next slot (Ctrl+L, for "layout"; see `planPanes`). */
+    data object MovePane : Key
     /** Open the file browser of the field being edited (Ctrl+O). */
     data object Browse : Key
     /** Delete the word before the caret (Alt+Backspace, Ctrl+W). */

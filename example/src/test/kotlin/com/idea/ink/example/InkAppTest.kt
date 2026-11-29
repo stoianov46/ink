@@ -152,22 +152,18 @@ class InkAppTest {
         dir.toFile().deleteRecursively()
     }
 
-    @Test fun aSideHoldsOnePanelSoSettingsRefuseTheSecond() {
-        val a = app(InkSettings(statusPane = true, statusPaneDock = "right", thinkingPane = false, thinkingPaneDock = "bottom"))
+    @Test fun panesCanShareASlotAsTabsAndStepThroughAllEightSlots() {
+        val a = app(InkSettings(statusPane = true, statusPaneDock = "right", thinkingPane = true, thinkingPaneDock = "bottom"))
         a.press("6")
         a.selected = SETTING_ROWS.indexOfFirst { it.label == "Thinking dock" }
-        a.press("ArrowRight") // the dock order is left, right, top, bottom: bottom -> left (the pane is off, any side is fine)
-        assertEquals("left", a.settings.thinkingPaneDock)
-        a.selected = SETTING_ROWS.indexOfFirst { it.label == "Thinking pane" }
-        a.press("Enter") // on, at the left
-        assertTrue(a.settings.thinkingPane)
-        a.selected = SETTING_ROWS.indexOfFirst { it.label == "Thinking dock" }
-        a.press("ArrowRight") // left -> right: refused, the status pane holds the right
-        assertEquals("left", a.settings.thinkingPaneDock)
-        assertTrue(a.toast?.isError == true)
-        assertTrue(a.toast?.text?.contains("one panel") == true)
-        a.press("ArrowLeft") // left -> bottom: fine
-        assertEquals("bottom", a.settings.thinkingPaneDock)
+        a.press("ArrowRight") // the slot order is left, left-bottom, right, …: bottom -> bottom-right
+        assertEquals("bottom-right", a.settings.thinkingPaneDock)
+        a.press("ArrowLeft"); a.press("ArrowLeft"); a.press("ArrowLeft") // -> bottom -> right-bottom -> right: the status pane's slot, now shared as tabs
+        assertEquals("right", a.settings.thinkingPaneDock)
+        assertTrue(a.toast?.isError != true)
+        a.selected = SETTING_ROWS.indexOfFirst { it.label == "Status dock" }
+        a.press("ArrowRight") // a column slot only: right -> right-bottom
+        assertEquals("right-bottom", a.settings.statusPaneDock)
     }
 
     @Test fun resetRestoresTheDefaults() {

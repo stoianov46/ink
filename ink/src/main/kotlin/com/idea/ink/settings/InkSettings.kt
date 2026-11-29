@@ -1,6 +1,6 @@
 package com.idea.ink.settings
 
-import com.idea.ink.layout.Dock
+import com.idea.ink.layout.Slot
 import com.idea.ink.layout.PANE_MAX
 import com.idea.ink.layout.PANE_MIN
 import java.nio.file.Files
@@ -24,11 +24,11 @@ data class InkSettings(
     val animateLogo: Boolean = true,
     val statusPane: Boolean = true,
     val statusPanePercent: Int = 25,
-    /** `left` or `right`. */
+    /** A column slot: `left`, `left-bottom`, `right` or `right-bottom` (see [Slot]). */
     val statusPaneDock: String = "right",
     val thinkingPane: Boolean = true,
     val thinkingPanePercent: Int = 20,
-    /** `left`, `right`, `top` or `bottom`. */
+    /** Any [Slot]: `left`, `left-bottom`, `right`, `right-bottom`, `bottom`, `bottom-right`, `top` or `top-right`. */
     val thinkingPaneDock: String = "left",
 ) {
     /** `key=value` lines, in a stable order. */
@@ -65,10 +65,10 @@ data class InkSettings(
                 animateLogo = bool("animateLogo", d.animateLogo),
                 statusPane = bool("statusPane", d.statusPane),
                 statusPanePercent = pct("statusPanePercent", d.statusPanePercent),
-                statusPaneDock = pick("statusPaneDock", listOf("left", "right"), d.statusPaneDock),
+                statusPaneDock = pick("statusPaneDock", Slot.COLUMNS.map { it.id }, d.statusPaneDock),
                 thinkingPane = bool("thinkingPane", d.thinkingPane),
                 thinkingPanePercent = pct("thinkingPanePercent", d.thinkingPanePercent),
-                thinkingPaneDock = pick("thinkingPaneDock", Dock.entries.map { it.id }, d.thinkingPaneDock),
+                thinkingPaneDock = pick("thinkingPaneDock", Slot.entries.map { it.id }, d.thinkingPaneDock),
             )
         }
     }

@@ -1,12 +1,10 @@
 package com.idea.ink.example
 
 import androidx.compose.runtime.Composable
-import com.idea.ink.layout.Dock
 import com.idea.ink.layout.PANE_MAX
 import com.idea.ink.layout.PANE_MIN
 import com.idea.ink.layout.PANE_STEP
-import com.idea.ink.layout.PaneId
-import com.idea.ink.layout.dockRefusal
+import com.idea.ink.layout.Slot
 import com.idea.ink.settings.InkSettings
 import com.idea.ink.theme.Themes
 import com.idea.ink.ui.HGap
@@ -34,11 +32,6 @@ class SettingRow(val group: String, val label: String, val about: String, val va
 private fun <T> List<T>.step(current: T, dir: Int): T = this[(indexOf(current) + dir).mod(size)]
 private fun onOff(b: Boolean) = if (b) "on" else "off"
 
-private fun otherPanes(s: InkSettings, except: PaneId): List<Pair<PaneId, Dock>> = listOfNotNull(
-    if (s.statusPane && except != PaneId.Status) PaneId.Status to Dock.of(s.statusPaneDock, Dock.Right) else null,
-    if (s.thinkingPane && except != PaneId.Thinking) PaneId.Thinking to Dock.of(s.thinkingPaneDock, Dock.Bottom) else null,
-)
-
 private fun percent(p: Int, dir: Int) = (p + dir * PANE_STEP).coerceIn(PANE_MIN, PANE_MAX)
 
 val SETTING_ROWS: List<SettingRow> = listOf(
@@ -57,24 +50,14 @@ val SETTING_ROWS: List<SettingRow> = listOf(
     SettingRow("Appearance", "Plain glyphs", "words and ASCII instead of decorative characters", { onOff(it.plainGlyphs) }, { s, _ -> Change(s.copy(plainGlyphs = !s.plainGlyphs)) }),
     SettingRow("Appearance", "Animated logo", "a rainbow flows along the logo while a reply is generated", { onOff(it.animateLogo) }, { s, _ -> Change(s.copy(animateLogo = !s.animateLogo)) }),
 
-    SettingRow("Console panes", "Status pane", "model, sampling and context window in a column ({ wider, } narrower)", { onOff(it.statusPane) }, { s, _ ->
-        val refusal = if (!s.statusPane) dockRefusal(PaneId.Status, Dock.of(s.statusPaneDock, Dock.Right), otherPanes(s, PaneId.Status)) else null
-        if (refusal != null) Change(s, refusal, error = true) else Change(s.copy(statusPane = !s.statusPane))
-    }),
-    SettingRow("Console panes", "Status dock", "the column sits on the left or the right", { it.statusPaneDock }, { s, d ->
-        val dock = listOf("left", "right").step(s.statusPaneDock, d)
-        val refusal = if (s.statusPane) dockRefusal(PaneId.Status, Dock.of(dock, Dock.Right), otherPanes(s, PaneId.Status)) else null
-        if (refusal != null) Change(s, refusal, error = true) else Change(s.copy(statusPaneDock = dock))
+    SettingRow("Console panes", "Status pane", "model, sampling and context window in a column ({ wider, } narrower)", { onOff(it.statusPane) }, { s, _ -> Change(s.copy(statusPane = !s.statusPane)) }),
+    SettingRow("Console panes", "Status dock", "a column slot: left or right, upper or lower half; panes in one slot are tabs", { Slot.of(it.statusPaneDock, Slot.Right).title }, { s, d ->
+        Change(s.copy(statusPaneDock = Slot.COLUMNS.step(Slot.of(s.statusPaneDock, Slot.Right), d).id))
     }),
     SettingRow("Console panes", "Status width", "percent of the width, 10 to 90", { "${it.statusPanePercent} %" }, { s, d -> Change(s.copy(statusPanePercent = percent(s.statusPanePercent, d))) }),
-    SettingRow("Console panes", "Thinking pane", "the model's thoughts beside the conversation ([ smaller, ] larger)", { onOff(it.thinkingPane) }, { s, _ ->
-        val refusal = if (!s.thinkingPane) dockRefusal(PaneId.Thinking, Dock.of(s.thinkingPaneDock, Dock.Bottom), otherPanes(s, PaneId.Thinking)) else null
-        if (refusal != null) Change(s, refusal, error = true) else Change(s.copy(thinkingPane = !s.thinkingPane))
-    }),
-    SettingRow("Console panes", "Thinking dock", "bottom, top, left or right; a side holds one panel", { it.thinkingPaneDock }, { s, d ->
-        val dock = Dock.entries.map { it.id }.step(s.thinkingPaneDock, d)
-        val refusal = if (s.thinkingPane) dockRefusal(PaneId.Thinking, Dock.of(dock, Dock.Bottom), otherPanes(s, PaneId.Thinking)) else null
-        if (refusal != null) Change(s, refusal, error = true) else Change(s.copy(thinkingPaneDock = dock))
+    SettingRow("Console panes", "Thinking pane", "the model's thoughts beside the conversation ([ smaller, ] larger)", { onOff(it.thinkingPane) }, { s, _ -> Change(s.copy(thinkingPane = !s.thinkingPane)) }),
+    SettingRow("Console panes", "Thinking dock", "any of the eight slots; sharing a slot makes tabs, two halves of a side split it", { Slot.of(it.thinkingPaneDock, Slot.Left).title }, { s, d ->
+        Change(s.copy(thinkingPaneDock = Slot.entries.step(Slot.of(s.thinkingPaneDock, Slot.Left), d).id))
     }),
     SettingRow("Console panes", "Thinking size", "percent of the conversation's height or of the width, 10 to 90", { "${it.thinkingPanePercent} %" }, { s, d -> Change(s.copy(thinkingPanePercent = percent(s.thinkingPanePercent, d))) }),
     SettingRow("Reset", "Defaults", "Enter restores every setting: left nav, thinking left, status right", { "restore" }, { _, _ -> Change(InkSettings(), "Settings are back to their defaults") }),

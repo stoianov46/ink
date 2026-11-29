@@ -1,11 +1,11 @@
 package com.idea.ink
 
 import com.idea.ink.layout.Dock
-import com.idea.ink.layout.DockRequest
-import com.idea.ink.layout.PaneId
-import com.idea.ink.layout.dockRefusal
+import com.idea.ink.layout.Slot
+import com.idea.ink.layout.DockPane
+import com.idea.ink.layout.nextTab
 import com.idea.ink.layout.paneStep
-import com.idea.ink.layout.planDocks
+import com.idea.ink.layout.planPanes
 import com.idea.ink.layout.rects
 import com.idea.ink.layout.sliderCells
 import com.idea.ink.settings.InkSettings
@@ -45,42 +45,91 @@ class PaneStepTest {
 }
 
 class DockPlanTest {
-    private val status = DockRequest(PaneId.Status, Dock.Right, 30)
-    private val thinking = DockRequest(PaneId.Thinking, Dock.Bottom, 30)
+    private val status = DockPane("status", Slot.Right, 30, strip = false)
+    private val thinking = DockPane("thinking", Slot.Bottom, 30)
 
     @Test fun columnTakesItsShareAndTheGapAndStripTakesRows() {
-        val plan = planDocks(120, 40, listOf(status, thinking))
-        assertEquals(36, plan.at(Dock.Right).single().size)
+        val plan = planPanes(120, 40, listOf(status, thinking))
+        assertEquals(36, plan.columnWidth(Dock.Right))
         assertEquals(120 - 36 - 1, plan.mainWidth)
-        assertEquals(12, plan.at(Dock.Bottom).single().size)
+        assertEquals(12, plan.stripHeight(Dock.Bottom))
         assertEquals(40 - 12, plan.mainHeight)
+        assertEquals(plan.mainWidth, plan.at(Dock.Bottom).single().width) // a strip spans the main part only
     }
 
-    @Test fun smallWindowsLeaveOutWhatDoesNotFit() {
-        val narrow = planDocks(70, 40, listOf(status, thinking))
+    @Test fun smallWindowsMoveOrLeaveOutWhatDoesNotFit() {
+        val narrow = planPanes(70, 40, listOf(status, DockPane("thinking", Slot.Left, 30)))
         assertTrue(narrow.at(Dock.Right).isEmpty()); assertEquals(70, narrow.mainWidth)
-        val short = planDocks(120, 20, listOf(status, thinking))
+        assertEquals(listOf("status"), narrow.hidden)
+        // a column that may be a strip goes to the bottom instead
+        assertEquals(listOf("thinking"), narrow.moved)
+        assertEquals("thinking", narrow.at(Dock.Bottom).single().active)
+        val short = planPanes(120, 20, listOf(status, thinking))
         assertTrue(short.at(Dock.Bottom).isEmpty()); assertEquals(20, short.mainHeight)
+        assertEquals(listOf("thinking"), short.hidden)
     }
 
     @Test fun mainPartKeepsItsMinimum() {
-        val plan = planDocks(80, 26, listOf(DockRequest(PaneId.Status, Dock.Right, 90), DockRequest(PaneId.Thinking, Dock.Bottom, 90)))
+        val plan = planPanes(80, 26, listOf(DockPane("status", Slot.Right, 90), DockPane("thinking", Slot.Bottom, 90)))
         assertTrue(plan.mainWidth >= 40)
         assertTrue(plan.mainHeight >= 5)
     }
 
-    @Test fun aSideHoldsOnePanel() {
-        val plan = planDocks(120, 40, listOf(status, DockRequest(PaneId.Thinking, Dock.Right, 30)))
-        assertEquals(listOf(PaneId.Status), plan.panes.map { it.id })
-        assertTrue(dockRefusal(PaneId.Thinking, Dock.Right, listOf(PaneId.Status to Dock.Right))!!.contains("one panel"))
-        assertNull(dockRefusal(PaneId.Thinking, Dock.Bottom, listOf(PaneId.Status to Dock.Right)))
-        assertTrue(dockRefusal(PaneId.Status, Dock.Bottom, emptyList()) != null)
+    @Test fun windowsInOneSlotAreTabsAndTheActiveOneIsShown() {
+        val trace = DockPane("trace", Slot.Right, 40)
+        val plan = planPanes(120, 40, listOf(status, trace))
+        val box = plan.at(Dock.Right).single()
+        assertEquals(listOf("status", "trace"), box.tabs)
+        assertEquals("status", box.active)
+        // the side is as wide as the window it shows
+        assertEquals(36, box.width)
+        val other = planPanes(120, 40, listOf(status, trace), active = mapOf(Slot.Right to "trace"))
+        assertEquals("trace", other.at(Dock.Right).single().active)
+        assertEquals(48, other.columnWidth(Dock.Right))
+        assertEquals("trace", plan.nextTab("status"))
+        assertEquals("status", plan.nextTab("trace"))
+        assertNull(planPanes(120, 40, listOf(status)).nextTab("status"))
+        assertEquals("status", other.holding("status")!!.active.let { if (it == "trace") "status" else it })
+        assertNull(other.showing("status"))
+    }
+
+    @Test fun aSideSplitsInTwoWhenBothHalvesHoldWindowsAndThereIsRoom() {
+        val trace = DockPane("trace", Slot.RightBottom, 30)
+        val plan = planPanes(120, 40, listOf(status, trace))
+        val boxes = plan.at(Dock.Right)
+        assertEquals(listOf(Slot.Right, Slot.RightBottom), boxes.map { it.slot })
+        assertEquals(listOf(20, 20), boxes.map { it.height })
+        // too short to split: the lower half joins the upper one as a tab
+        val short = planPanes(120, 15, listOf(status, trace))
+        assertEquals(listOf("status", "trace"), short.at(Dock.Right).single().tabs)
+        // only the lower half used: it takes the whole side
+        assertEquals(40, planPanes(120, 40, listOf(trace)).at(Dock.Right).single().height)
+        // a strip splits left / right
+        val strip = planPanes(120, 40, listOf(thinking, DockPane("trace", Slot.BottomRight, 30)))
+        val halves = strip.at(Dock.Bottom)
+        assertEquals(listOf(Slot.Bottom, Slot.BottomRight), halves.map { it.slot })
+        assertEquals(120, halves.sumOf { it.width } + 1)
+    }
+
+    @Test fun aStripCanBeCappedAndAColumnOnlyWindowIsNeverAStrip() {
+        assertEquals(6, planPanes(120, 40, listOf(thinking), stripMax = 6).stripHeight(Dock.Bottom))
+        val plan = planPanes(120, 40, listOf(DockPane("status", Slot.Bottom, 30, strip = false)))
+        assertTrue(plan.boxes.isEmpty())
+        assertEquals(listOf("status"), plan.hidden)
+    }
+
+    @Test fun slotNamesIncludeTheIdeSpellings() {
+        assertEquals(Slot.Left, Slot.of("left-top", Slot.Right))
+        assertEquals(Slot.Bottom, Slot.of("bottom-left", Slot.Right))
+        assertEquals(Slot.RightBottom, Slot.of("Right bottom", Slot.Left))
+        assertEquals(Slot.Top, Slot.of("nowhere", Slot.Top))
+        assertEquals("Right bottom", Slot.RightBottom.title)
     }
 }
 
 class DockRectsTest {
     @Test fun rectanglesTileTheAreaWithTheGapsBetweenColumnsAndMain() {
-        val plan = planDocks(120, 40, listOf(DockRequest(PaneId.Thinking, Dock.Left, 20), DockRequest(PaneId.Status, Dock.Right, 25)))
+        val plan = planPanes(120, 40, listOf(DockPane("thinking", Slot.Left, 20), DockPane("status", Slot.Right, 25)))
         val r = plan.rects(120, 40).associateBy { it.label }
         assertEquals(0, r.getValue("thinking").x)
         assertEquals(r.getValue("thinking").width + 1, r.getValue("main").x)
@@ -90,12 +139,19 @@ class DockRectsTest {
     }
 
     @Test fun stripsStackAboveAndBelowTheMainPartOnly() {
-        val plan = planDocks(120, 40, listOf(DockRequest(PaneId.Thinking, Dock.Top, 20), DockRequest(PaneId.Status, Dock.Bottom, 20)).filter { true })
+        val plan = planPanes(120, 40, listOf(DockPane("thinking", Slot.Top, 20), DockPane("status", Slot.Bottom, 20)))
         val r = plan.rects(120, 40).associateBy { it.label }
         assertEquals(0, r.getValue("thinking").y)
         assertEquals(r.getValue("thinking").height, r.getValue("main").y)
         assertEquals(40, r.getValue("status").y + r.getValue("status").height)
         assertTrue(r.values.all { it.x == 0 && it.width == 120 })
+    }
+
+    @Test fun splitHalvesAreStackedOrSideBySide() {
+        val plan = planPanes(120, 40, listOf(DockPane("a", Slot.Right, 25), DockPane("b", Slot.RightBottom, 25)))
+        val r = plan.rects(120, 40).associateBy { it.label }
+        assertEquals(r.getValue("a").x, r.getValue("b").x)
+        assertEquals(r.getValue("a").height, r.getValue("b").y)
     }
 }
 

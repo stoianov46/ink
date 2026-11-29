@@ -5,10 +5,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import com.idea.ink.chart.Chart
 import com.idea.ink.input.Selection
-import com.idea.ink.layout.Dock
-import com.idea.ink.layout.DockRequest
-import com.idea.ink.layout.PaneId
-import com.idea.ink.layout.planDocks
+import com.idea.ink.layout.DockPane
+import com.idea.ink.layout.Slot
+import com.idea.ink.layout.planPanes
 import com.idea.ink.layout.rects
 import com.idea.ink.layout.sliderCells
 import com.idea.ink.ui.*
@@ -62,10 +61,10 @@ private fun KeyTable(rows: List<Pair<String, String>>, keyWidth: Int) {
     Stack { rows.forEach { (k, v) -> Row { Label(" ${k.padEnd(keyWidth)} ", color = Palette.Ink, background = Palette.Accent, textStyle = TextStyle.Bold); Label(" $v", color = Palette.Text) } } }
 }
 
-private fun dockDiagram(requests: List<DockRequest>, dw: Int = 46, dh: Int = 9): List<String> {
+private fun dockDiagram(requests: List<DockPane>, dw: Int = 46, dh: Int = 9): List<String> {
     val w = 120
     val h = 40
-    val plan = planDocks(w, h, requests)
+    val plan = planPanes(w, h, requests)
     val grid = Array(dh) { CharArray(dw) { ' ' } }
     for (r in plan.rects(w, h)) {
         val x0 = r.x * dw / w
@@ -486,13 +485,13 @@ val SPECIMENS: List<Specimen> = listOf(
             ),
         )
     },
-    Specimen("CONSOLE", "Split panes", "The conversation is the main part; panes dock around it like an IDE. A column takes width and the full height, a strip takes the main part's height; a side holds one panel; what does not fit drops out.",
-        "Docked(planDocks(w, h, listOf(DockRequest(PaneId.Thinking, Dock.Left, 20), …)), h, pane = { … }, main = { … })") {
+    Specimen("CONSOLE", "Split panes", "The conversation is the main part; panes dock around it like an IDE's tool windows, in eight slots (each side and its second half). A column takes width and the full height, a strip the main part's height; panes in one slot are tabs, a side whose two halves are used splits when there is room; a column that does not fit moves to the bottom or drops out.",
+        "DockedPanes(planPanes(w, h, listOf(DockPane(\"thinking\", Slot.Left, 20), …)), h, window = { … }, main = { … })") {
         Stack {
-            Caption("default: thinking left, status right")
-            dockDiagram(listOf(DockRequest(PaneId.Thinking, Dock.Left, 20), DockRequest(PaneId.Status, Dock.Right, 25))).forEach { Label(it, color = Palette.Accent) }
-            Caption("thinking as a strip under the conversation")
-            dockDiagram(listOf(DockRequest(PaneId.Thinking, Dock.Bottom, 30), DockRequest(PaneId.Status, Dock.Right, 25))).forEach { Label(it, color = Palette.Cta) }
+            Caption("thinking left, status right")
+            dockDiagram(listOf(DockPane("thinking", Slot.Left, 20), DockPane("status", Slot.Right, 25))).forEach { Label(it, color = Palette.Accent) }
+            Caption("the right side split: status above, trace below; thinking as a strip")
+            dockDiagram(listOf(DockPane("thinking", Slot.Bottom, 30), DockPane("status", Slot.Right, 25), DockPane("trace", Slot.RightBottom, 25))).forEach { Label(it, color = Palette.Cta) }
         }
     },
 )
