@@ -37,10 +37,12 @@ example/src/main/kotlin/…/example/
 
 ```kotlin
 dependencies {
-    implementation("com.idea:ink:0.5.0")   // brings Mosaic along
+    implementation("com.idea:ink:0.6.0")   // brings Mosaic along
 }
 repositories { mavenLocal() }
 ```
+
+A code editor for the terminal (0.6.0): `CodeEditor(field, rows, state, highlighter, markers = …)` over a multi-line `TextFieldState`, with line numbers, a caret and a selection, scrolling that follows the caret, markers for lines with a problem, and `CodeEditorKeys.handle` (Enter keeps the indentation, Tab indents, Page Up / Down). `Highlighters.json`, `Highlighters.words(regex to colour …)` and `Highlighters.plain` come with it; any `Highlighter { line -> runs }` works.
 
 ```kotlin
 LaunchedEffect(config.theme) { Palette.use(Themes.byId(config.theme)) }   // choosing a theme repaints every screen
