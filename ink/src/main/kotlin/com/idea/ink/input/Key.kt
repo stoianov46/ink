@@ -59,6 +59,9 @@ sealed interface Key {
 
     /** An Enter that arrived as part of a paste (right after another key), so it is a line break in the text, not a command. */
     data object PastedNewline : Key
+
+    /** Ctrl+V: paste a picture from the clipboard (a terminal can only paste text, so the app reads the clipboard itself; Cmd+V still pastes text). */
+    data object PasteImage : Key
 }
 
 /** Up arrow, or k (vim-style) on layouts where the dispatcher passes the Latin letter. */

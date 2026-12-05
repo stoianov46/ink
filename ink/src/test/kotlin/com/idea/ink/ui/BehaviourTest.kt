@@ -44,6 +44,7 @@ class KeyMappingTest {
         assertEquals(Key.DeleteWord, ev("Backspace", alt = true).toKey())
         assertEquals(Key.DeleteToLineStart, ev("u", ctrl = true).toKey())
         assertEquals(Key.NextTab, ev("t", ctrl = true).toKey()) // the next tab of a docked box
+        assertEquals(Key.PasteImage, ev("v", ctrl = true).toKey()) // a picture from the clipboard (Cmd+V stays text)
         assertEquals(Key.MovePane, ev("l", ctrl = true).toKey()) // a docked pane to its next slot
         assertEquals(Key.DeleteToLineEnd, ev("k", ctrl = true).toKey())
         assertEquals(Key.TextStart, ev("a", ctrl = true).toKey())

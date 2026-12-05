@@ -54,6 +54,7 @@ fun KeyEvent.toKey(): Key? {
             ctrl && key.equals("x", ignoreCase = true) -> Key.Skip
             ctrl && key.equals("p", ignoreCase = true) -> Key.Palette
             ctrl && key.equals("n", ignoreCase = true) -> Key.Capture
+            ctrl && key.equals("v", ignoreCase = true) -> Key.PasteImage
             else -> null
         }
     }
