@@ -198,6 +198,21 @@ class OutputStateTest {
         assertEquals(90, o.offset)
     }
 
+    @Test fun copyingSpendsTheTicksSoTheNextCopyIsOnlyWhatIsPickedThen() {
+        val o = view()
+        val texts = listOf("one", "two", "three")
+        val notes = mutableListOf<Notice>()
+        val copied = mutableListOf<String>()
+        o.writeClipboard = { copied += it; true }
+        o.handle(Key.Text('s'), texts, onNotice = { notes += it })
+        o.handle(Key.Text('g'), texts)
+        o.handle(Key.Text(' '), texts)
+        o.handle(Key.Text('c'), texts, onNotice = { notes += it })
+        assertEquals(listOf("one"), copied)
+        assertTrue(o.marked.isEmpty())
+        assertTrue(notes.last().text.contains("1 entry") && notes.last().text.contains("one"))
+    }
+
     @Test fun copyingNothingSaysSoWithoutTouchingTheClipboard() {
         val o = view()
         var note: Notice? = null

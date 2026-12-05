@@ -373,6 +373,9 @@ class OutputState {
         offset = (total - visible - newStart).coerceIn(0, maxOffset)
     }
 
+    /** Where copied text goes; a test swaps it for a list. */
+    var writeClipboard: (String) -> Boolean = Clipboard::writeText
+
     private fun copy(entries: List<String>, codeOnly: Boolean, onNotice: (Notice) -> Unit) {
         val picked = marked.ifEmpty { setOf(cursor) }.sorted().mapNotNull { entries.getOrNull(it) }
         val joined = picked.mapNotNull { if (codeOnly) codeAndTables(it) else it.trim('\n') }.filter { it.isNotBlank() }.joinToString("\n\n")
@@ -380,7 +383,12 @@ class OutputState {
         onNotice(
             when {
                 text.isBlank() -> Notice(if (codeOnly) "No code block or table in what you picked. c copies the whole text." else "Nothing to copy here.", true)
-                Clipboard.writeText(text) -> Notice("Copied ${picked.size} ${if (picked.size == 1) "entry" else "entries"}${if (codeOnly) " (code and tables only)" else ""}: ${text.length} characters.")
+                writeClipboard(text) -> {
+                    // the ticks were spent: the next copy starts clean, so old ticks never ride along
+                    marked = emptySet()
+                    val first = text.lineSequence().first { it.isNotBlank() }.trim().let { if (it.length > 40) it.take(39) + "…" else it }
+                    Notice("Copied ${picked.size} ${if (picked.size == 1) "entry" else "entries"}${if (codeOnly) " (code and tables only)" else ""}, ${text.length} characters: “$first”")
+                }
                 else -> Notice("Clipboard is unavailable.", true)
             },
         )
